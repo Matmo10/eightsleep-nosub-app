@@ -227,7 +227,7 @@ export const userRouter = createTRPCRouter({
       z.object({
         timezoneTZ: z.string().max(50),
         preheatTime: z.string().time(),
-        preheatLevel: z.number().int().min(-10).max(10),
+        preheatLevel: z.number().int().min(-100).max(100),
         preheatOnly: z.boolean(),
         activeProfileId: z.number().int().nullable(),
       }),

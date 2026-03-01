@@ -157,7 +157,7 @@ export async function adjustTemperature(testMode?: TestMode): Promise<void> {
           const inActivationWindow = isInTimeWindow(userNow, preheatStart, preheatActivationEnd);
 
           if (inActivationWindow && !heatingStatus.isHeating) {
-            const apiLevel = tempProfile.preheatLevel * 10;
+            const apiLevel = tempProfile.preheatLevel;
             if (testMode?.enabled) {
               console.log(`[TEST MODE] Would activate preheat at level ${apiLevel} for user ${profile.users.email}`);
             } else {

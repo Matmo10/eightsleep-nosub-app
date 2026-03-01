@@ -6,13 +6,58 @@ import { z } from "zod";
 import { apiR } from "~/trpc/react";
 import TimezoneSelect, { allTimezones } from "react-timezone-select";
 import { Button } from "./ui/button";
+import {
+  rawToFahrenheit,
+  fahrenheitToRaw,
+  VALID_FAHRENHEIT_VALUES,
+  MIN_FAHRENHEIT,
+  MAX_FAHRENHEIT,
+} from "~/lib/temperature";
+
+// --- °F Stepper Component ---
+
+function TempStepper({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const idx = VALID_FAHRENHEIT_VALUES.indexOf(value);
+  const decrement = () => {
+    if (idx > 0) onChange(VALID_FAHRENHEIT_VALUES[idx - 1]!);
+    else if (idx === -1 && value > MIN_FAHRENHEIT) onChange(MIN_FAHRENHEIT);
+  };
+  const increment = () => {
+    if (idx < VALID_FAHRENHEIT_VALUES.length - 1) onChange(VALID_FAHRENHEIT_VALUES[idx + 1]!);
+    else if (idx === -1 && value < MAX_FAHRENHEIT) onChange(MAX_FAHRENHEIT);
+  };
+
+  return (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={decrement}
+        disabled={value <= MIN_FAHRENHEIT}
+        className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg bg-gray-200 text-lg font-bold text-gray-700 hover:bg-gray-300 disabled:opacity-30"
+      >
+        &minus;
+      </button>
+      <span className="min-w-[60px] text-center text-lg font-semibold text-gray-800">
+        {value}&deg;F
+      </span>
+      <button
+        type="button"
+        onClick={increment}
+        disabled={value >= MAX_FAHRENHEIT}
+        className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg bg-gray-200 text-lg font-bold text-gray-700 hover:bg-gray-300 disabled:opacity-30"
+      >
+        +
+      </button>
+    </div>
+  );
+}
 
 // --- Zod Schemas ---
 
 const settingsSchema = z.object({
   preheatOnly: z.boolean(),
   preheatTime: z.string().regex(/^\d{2}:\d{2}$/, "Must be in HH:MM format"),
-  preheatLevel: z.number().min(-10).max(10),
+  preheatLevel: z.number().min(MIN_FAHRENHEIT).max(MAX_FAHRENHEIT),
   timezone: z.object({
     value: z.string(),
     altName: z.string().optional(),
@@ -27,7 +72,7 @@ const profileSchema = z.object({
   allowManualOverride: z.boolean(),
   phases: z.array(z.object({
     time: z.string().regex(/^\d{2}:\d{2}$/, "Must be in HH:MM format"),
-    level: z.number().min(-10).max(10),
+    level: z.number().min(MIN_FAHRENHEIT).max(MAX_FAHRENHEIT),
     isOff: z.boolean(),
   })).min(1, "At least one phase is required"),
 });
@@ -96,7 +141,7 @@ export const TemperatureProfileForm: React.FC = () => {
     defaultValues: {
       preheatOnly: true,
       preheatTime: "21:00",
-      preheatLevel: 3,
+      preheatLevel: 89, // 89°F
       timezone: { value: "America/New_York" },
     },
   });
@@ -107,7 +152,7 @@ export const TemperatureProfileForm: React.FC = () => {
     defaultValues: {
       name: "",
       allowManualOverride: true,
-      phases: [{ time: "22:00", level: 2, isOff: false }],
+      phases: [{ time: "22:00", level: 87, isOff: false }],
     },
   });
 
@@ -123,7 +168,7 @@ export const TemperatureProfileForm: React.FC = () => {
       const data = settingsQuery.data;
       settingsForm.setValue("preheatOnly", data.preheatOnly);
       settingsForm.setValue("preheatTime", data.preheatTime.slice(0, 5));
-      settingsForm.setValue("preheatLevel", data.preheatLevel);
+      settingsForm.setValue("preheatLevel", rawToFahrenheit(data.preheatLevel));
       settingsForm.setValue("timezone", { value: data.timezoneTZ });
 
       const hasActiveProfile = data.activeProfileId !== null && data.activeProfileId !== undefined;
@@ -150,7 +195,7 @@ export const TemperatureProfileForm: React.FC = () => {
           allowManualOverride: profile.allowManualOverride,
           phases: phases.map(p => ({
             time: p.time,
-            level: p.level !== null ? p.level / 10 : 0,
+            level: p.level !== null ? rawToFahrenheit(p.level) : 87,
             isOff: p.level === null,
           })),
         });
@@ -170,7 +215,7 @@ export const TemperatureProfileForm: React.FC = () => {
     updateSettingsMutation.mutate({
       timezoneTZ: data.timezone.value,
       preheatTime: `${data.preheatTime}:00.000000`,
-      preheatLevel: data.preheatLevel,
+      preheatLevel: fahrenheitToRaw(data.preheatLevel),
       preheatOnly: !scheduleMode,
       activeProfileId: scheduleMode ? selectedProfileId : null,
     });
@@ -179,7 +224,7 @@ export const TemperatureProfileForm: React.FC = () => {
   const onSaveProfile = (data: ProfileForm) => {
     const phases = data.phases.map(p => ({
       time: p.time,
-      level: p.isOff ? null : Math.round(p.level * 10),
+      level: p.isOff ? null : fahrenheitToRaw(p.level),
     }));
 
     if (editingProfileId) {
@@ -200,8 +245,8 @@ export const TemperatureProfileForm: React.FC = () => {
       name: "New Profile",
       allowManualOverride: true,
       phases: [
-        { time: "22:00", level: 2, isOff: false },
-        { time: "07:00", level: 0, isOff: true },
+        { time: "22:00", level: 87, isOff: false },
+        { time: "07:00", level: 87, isOff: true },
       ],
     });
     setEditingProfileId(null);
@@ -210,7 +255,7 @@ export const TemperatureProfileForm: React.FC = () => {
       name: "New Profile",
       allowManualOverride: true,
       phases: [
-        { time: "22:00", level: 20 },
+        { time: "22:00", level: fahrenheitToRaw(87) },
         { time: "07:00", level: null },
       ],
     });
@@ -233,7 +278,7 @@ export const TemperatureProfileForm: React.FC = () => {
   }
 
   return (
-    <div className="mx-auto mt-8 max-w-md space-y-6">
+    <div className="mx-auto mt-8 max-w-md space-y-6 px-4">
       {/* --- Settings Card --- */}
       <div className="rounded-lg bg-white p-6 shadow-xl">
         <h2 className="mb-4 text-center text-2xl font-bold text-gray-800">
@@ -295,19 +340,12 @@ export const TemperatureProfileForm: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700">Pre-heat Level</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Pre-heat Level</label>
                 <Controller
                   name="preheatLevel"
                   control={settingsForm.control}
                   render={({ field: { onChange, value } }) => (
-                    <div className="flex items-center">
-                      <input
-                        type="range" min="-10" max="10" step="1"
-                        value={value} onChange={(e) => onChange(Number(e.target.value))}
-                        className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-gray-200"
-                      />
-                      <span className="ml-2 w-8 text-sm text-gray-600">{value}</span>
-                    </div>
+                    <TempStepper value={value} onChange={onChange} />
                   )}
                 />
               </div>
@@ -411,60 +449,57 @@ export const TemperatureProfileForm: React.FC = () => {
               {fields.map((field, index) => {
                 const isOff = profileForm.watch(`phases.${index}.isOff`);
                 return (
-                  <div key={field.id} className="flex items-center gap-2 rounded-md bg-gray-50 p-3">
-                    <span className="text-xs font-medium text-gray-400 w-4">{index + 1}</span>
-                    {/* Time */}
-                    <input
-                      {...profileForm.register(`phases.${index}.time`)}
-                      type="time"
-                      className="w-28 rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-                    />
-                    {/* Off toggle */}
-                    <label className="flex items-center gap-1 text-xs whitespace-nowrap">
-                      <Controller
-                        name={`phases.${index}.isOff`}
-                        control={profileForm.control}
-                        render={({ field: { onChange, value } }) => (
-                          <input type="checkbox" checked={value} onChange={onChange} className="rounded" />
-                        )}
+                  <div key={field.id} className="rounded-md bg-gray-50 p-3">
+                    {/* Row 1: phase number, time, off toggle, remove */}
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-gray-400 w-4">{index + 1}</span>
+                      <input
+                        {...profileForm.register(`phases.${index}.time`)}
+                        type="time"
+                        className="w-28 rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
                       />
-                      Off
-                    </label>
-                    {/* Level slider (hidden if off) */}
-                    {!isOff && (
-                      <Controller
-                        name={`phases.${index}.level`}
-                        control={profileForm.control}
-                        render={({ field: { onChange, value } }) => (
-                          <div className="flex flex-1 items-center gap-1">
-                            <input
-                              type="range" min="-10" max="10" step="1"
-                              value={value} onChange={(e) => onChange(Number(e.target.value))}
-                              className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-gray-200"
-                            />
-                            <span className="w-6 text-center text-xs text-gray-600">{value}</span>
-                          </div>
-                        )}
-                      />
-                    )}
-                    {isOff && <span className="flex-1 text-xs text-gray-400 italic">Turn off bed</span>}
-                    {/* Remove button */}
-                    {fields.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => remove(index)}
-                        className="text-red-400 hover:text-red-600 text-sm font-bold"
-                      >
-                        &times;
-                      </button>
-                    )}
+                      <label className="flex items-center gap-1 text-xs whitespace-nowrap">
+                        <Controller
+                          name={`phases.${index}.isOff`}
+                          control={profileForm.control}
+                          render={({ field: { onChange, value } }) => (
+                            <input type="checkbox" checked={value} onChange={onChange} className="rounded" />
+                          )}
+                        />
+                        Off
+                      </label>
+                      <div className="flex-1" />
+                      {fields.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => remove(index)}
+                          className="flex min-h-[36px] min-w-[36px] items-center justify-center text-red-400 hover:text-red-600 text-lg font-bold"
+                        >
+                          &times;
+                        </button>
+                      )}
+                    </div>
+                    {/* Row 2: temperature stepper or "Turn off bed" */}
+                    <div className="mt-2 pl-6">
+                      {!isOff ? (
+                        <Controller
+                          name={`phases.${index}.level`}
+                          control={profileForm.control}
+                          render={({ field: { onChange, value } }) => (
+                            <TempStepper value={value} onChange={onChange} />
+                          )}
+                        />
+                      ) : (
+                        <span className="text-sm text-gray-400 italic">Turn off bed</span>
+                      )}
+                    </div>
                   </div>
                 );
               })}
               <Button
                 type="button"
-                onClick={() => append({ time: "23:00", level: 0, isOff: false })}
-                className="w-full bg-gray-100 py-1 text-sm text-gray-600 hover:bg-gray-200"
+                onClick={() => append({ time: "23:00", level: 87, isOff: false })}
+                className="w-full bg-gray-100 py-2 text-sm text-gray-600 hover:bg-gray-200"
               >
                 + Add Phase
               </Button>
