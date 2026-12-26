@@ -23,7 +23,7 @@ import {
   RAW_TO_CELSIUS_MAP,
   RAW_TO_FAHRENHEIT_MAP,
 } from "./constants";
-import { fetchWithAuth, getDeviceData } from "./eight";
+import { fetchWithAuth } from "./eight";
 
 export async function getUserProfile(token: Token): Promise<UserProfile> {
   const url = `${CLIENT_API_URL}/users/me`;
@@ -94,26 +94,16 @@ export async function setAwayMode(
 export async function getCurrentHeatingStatus(
   token: Token,
 ): Promise<HeatingStatus> {
-  const userProfile = await getUserProfile(token);
-  const userSide = userProfile.currentDevice.side;
-  const deviceId = userProfile.devices[0]!;
-  const deviceData = await getDeviceData(token, deviceId);
+  const url = `${APP_API_URL}v1/users/${token.eightUserId}/temperature`;
+  const data = await fetchWithAuth(url, token, TemperatureDataSchema);
+  const isHeating = data.currentState.type !== "off";
 
-  if (userSide === "left") {
-    return {
-      heatingLevel: deviceData.leftHeatingLevel,
-      isHeating: deviceData.leftNowHeating,
-      heatingDuration: deviceData.leftHeatingDuration,
-      targetHeatingLevel: deviceData.leftTargetHeatingLevel,
-    };
-  } else {
-    return {
-      heatingLevel: deviceData.rightHeatingLevel,
-      isHeating: deviceData.rightNowHeating,
-      heatingDuration: deviceData.rightHeatingDuration,
-      targetHeatingLevel: deviceData.rightTargetHeatingLevel,
-    };
-  }
+  return {
+    heatingLevel: data.currentLevel,
+    isHeating,
+    heatingDuration: isHeating ? (data.timeBased?.durationSeconds ?? 0) : 0,
+    targetHeatingLevel: data.currentLevel,
+  };
 }
 
 export async function primePod(
@@ -187,7 +177,7 @@ export async function getBedStateType(
 ): Promise<BedStateType> {
   const url = `${APP_API_URL}v1/users/${userId}/temperature`;
   const data = await fetchWithAuth(url, token, TemperatureDataSchema);
-  return data.result.currentState.type;
+  return data.currentState.type;
 }
 
 export async function setBedSide(

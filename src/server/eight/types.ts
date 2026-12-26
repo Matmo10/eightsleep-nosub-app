@@ -136,14 +136,16 @@ export const RoutinesDataSchema = z.object({
 });
 
 export const TemperatureDataSchema = z.object({
-  result: z.object({
-    currentLevel: z.number(),
-    currentDeviceLevel: z.number(),
-    currentState: z.object({
-      type: z.enum(["smart", "off"]),
-    }),
-    smart: z.record(z.number()),
+  currentLevel: z.number(),
+  currentDeviceLevel: z.number().optional(),
+  currentState: z.object({
+    type: z.string(),
   }),
+  smart: z.record(z.number()).optional(),
+  timeBased: z.object({
+    level: z.number(),
+    durationSeconds: z.number(),
+  }).optional(),
 });
 
 export type UserProfile = z.infer<typeof UserProfileSchema>["user"];
@@ -156,7 +158,7 @@ export type IntervalData = z.infer<
 export type RoutineData = z.infer<
   typeof RoutinesDataSchema
 >["result"]["state"]["nextAlarm"];
-export type TemperatureData = z.infer<typeof TemperatureDataSchema>["result"];
+export type TemperatureData = z.infer<typeof TemperatureDataSchema>;
 
 export interface DeviceData {
   id: string;
@@ -176,7 +178,7 @@ export interface DeviceData {
 
 export type HeatingLevel = number;
 export type DeviceLevel = number;
-export type BedStateType = "smart" | "off";
+export type BedStateType = string;
 export type Side = "left" | "right" | "solo";
 export type AwayModeAction = "start" | "end";
 export type DegreeUnit = "c" | "f";

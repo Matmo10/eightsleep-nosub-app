@@ -67,7 +67,7 @@ All temperature control goes through `PUT {APP_API_URL}v1/users/{userId}/tempera
 
 **Temperature level range:** -100 (coolest, ~13°C/55°F) to +100 (warmest, ~44°C/111°F). See `RAW_TO_CELSIUS_MAP` / `RAW_TO_FAHRENHEIT_MAP` in `constants.ts`.
 
-**Reading status:** `getCurrentHeatingStatus(token)` returns `{ isHeating, heatingLevel, heatingDuration, targetHeatingLevel }` from the device. `getBedStateType(token, userId)` returns `"smart" | "off"`.
+**Reading status:** `getCurrentHeatingStatus(token)` reads `GET {APP_API_URL}v1/users/{userId}/temperature` and returns `{ isHeating, heatingLevel, heatingDuration, targetHeatingLevel }` using `currentState.type !== "off"` and `currentLevel` (exact target level — `/v1/devices/{id}` reports actual ramping water temp in `*HeatingLevel` and quantizes `*TargetHeatingLevel` on Pod 6). `getBedStateType(token, userId)` returns `currentState.type` (e.g. `"timeBased"`, `"smart"`, `"off"`).
 
 **Level scaling note:** Sleep levels are stored in DB as -100 to 100 (UI displays -10 to 10, form multiplies by 10 before saving). Preheat level is stored as -10 to 10 in DB (UI matches), so it must be multiplied by 10 at the API call site in the cron.
 
